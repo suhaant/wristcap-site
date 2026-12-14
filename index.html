@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WristCap concept model</title>
+<meta name="claude:search" content="An interactive 3D concept model of a hand-worn motion capture device: a hub on the back of the hand, five finger rings with motion sensors, and flex cables connecting them. Viewers rotate the model, curl the fingers with a slider, and toggle the hand. A product render with a parts list, like a hardware product page or CAD viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#0e1116,#eef1f5);--mut:light-dark(#4a5260,#a3acb9);--card:light-dark(#f3f5f8,#171b22);--line:light-dark(#dfe3e8,#262c36);--acc:#ffb400;--blue:#0a5cff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:28px 0 16px}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{color:var(--mut);max-width:68ch;margin:10px 0 0}
+#stage{position:relative;height:min(68vh,640px);background:#0e1116;border-radius:14px;overflow:hidden}
+#stage canvas{display:block}
+.lbl{font:600 12px/1.2 Figtree,sans-serif;color:#eef1f5;background:rgba(14,17,22,.82);border:1px solid #ffb400;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:14px 0}
+.ctl label{display:flex;gap:8px;align-items:center;font-weight:600;min-height:44px}
+.ctl input[type=range]{width:200px;accent-color:var(--acc)}
+.ctl input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.ctl button{font:600 15px Figtree,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.ctl button:focus-visible,.ctl input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<div class="wrap">
+<header>
+<h1>WristCap: hand and finger capture for the crowd</h1>
+<p>A back-of-hand hub plus five finger rings, each with its own motion sensor, joined by flex cables. Drag to rotate, scroll to zoom, and curl the fingers to see the rings follow.</p>
+</header>
+<div id="stage"></div>
+<div class="ctl">
+<label for="curl">Finger curl <input id="curl" type="range" min="0" max="100" value="18"></label>
+<label for="ghost"><input id="ghost" type="checkbox" checked> Show hand</label>
+<label for="tags"><input id="tags" type="checkbox" checked> Labels</label>
+<label for="spin"><input id="spin" type="checkbox"> Auto-rotate</label>
+<button id="grip" type="button">Play grasp</button>
+</div>
+<p class="note">Concept render, not a manufacturing drawing. Proportions are approximate.</p>
+</div>
+
+<style>
+.parts{padding:28px 0 48px}
+.parts h2{font-size:clamp(26px,3.6vw,36px);margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.part{background:var(--card);border-radius:12px;padding:16px 18px}
+.part b{display:block;font-size:18px;margin-bottom:4px}
+.part span{color:var(--mut);font-size:15px}
+.part i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+</style>
+<section class="parts">
+<div class="wrap">
+<h2>What each part does</h2>
+<div class="grid" id="grid"></div>
+</div>
+</section>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+
+const parts=[
+ ['#2b2f36','Hub (back of hand)','ESP32 + 6-axis IMU (the current WristCap board), battery, BLE radio. Tracks overall hand motion and timestamps every ring.'],
+ ['#111418','Finger rings ×5','One IMU per finger on the base segment, measured relative to the hub. The two outer joints are estimated from a bend model, calibrated against video.'],
+ ['#d98a1c','Flex cables','Thin flex PCB from each ring to the hub. Wired for v1: one battery, tight sync. Rings share a bus through an I2C mux or SPI chip selects.'],
+ ['#3a4150','Palm strap','Elastic band that holds the hub flat on the back of the hand, so it stays put during real work alongside phone video.']
+];
+document.getElementById('grid').innerHTML=parts.map(p=>'<div class="part"><b><i style="background:'+p[0]+'"></i>'+p[1]+'</b><span>'+p[2]+'</span></div>').join('');
+
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+stage.appendChild(renderer.domElement);
+const labelR=new CSS2DRenderer();
+labelR.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';
+stage.appendChild(labelR.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#0e1116');
+const pm=new THREE.PMREMGenerator(renderer);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+const cam=new THREE.PerspectiveCamera(38,1,0.1,200);
+cam.position.set(16,17,14);
+const ctl=new OrbitControls(cam,renderer.domElement);
+ctl.target.set(0,0,2);ctl.enableDamping=true;ctl.minDistance=12;ctl.maxDistance=60;
+scene.add(new THREE.HemisphereLight('#dfe8ff','#1a1d24',0.6));
+const sun=new THREE.DirectionalLight('#ffffff',1.6);sun.position.set(8,20,10);scene.add(sun);
+
+const skin=new THREE.MeshPhysicalMaterial({color:'#d9b08f',roughness:.65,transparent:true,opacity:.55,depthWrite:false});
+const black=new THREE.MeshStandardMaterial({color:'#111418',roughness:.45,metalness:.3});
+const graph=new THREE.MeshStandardMaterial({color:'#2b2f36',roughness:.35,metalness:.55});
+const kap=new THREE.MeshStandardMaterial({color:'#d98a1c',roughness:.35,metalness:.2});
+const fab=new THREE.MeshStandardMaterial({color:'#3a4150',roughness:.9});
+const led=new THREE.MeshBasicMaterial({color:'#ffb400'});
+
+const hand=new THREE.Group();scene.add(hand);
+const skinMeshes=[];
+const palm=new THREE.Mesh(new RoundedBoxGeometry(8.4,2.4,9,4,1),skin);hand.add(palm);skinMeshes.push(palm);
+const arm=new THREE.Mesh(new THREE.CylinderGeometry(2.7,3,7,32),skin);
+arm.rotation.x=Math.PI/2;arm.scale.set(1.35,1,0.8);arm.position.z=-8;hand.add(arm);skinMeshes.push(arm);
+
+function label(text,obj,pos){const d=document.createElement('div');d.className='lbl';d.textContent=text;const o=new CSS2DObject(d);o.position.copy(pos);obj.add(o);return o}
+const labels=[];
+
+// finger: chain of joint groups along +z
+function finger(base,lens,r,yaw,isThumb){
+ const root=new THREE.Group();root.position.copy(base);root.rotation.y=yaw;hand.add(root);
+ const joints=[];let parent=root;
+ lens.forEach((L,i)=>{
+  const j=new THREE.Group();if(i>0)j.position.z=lens[i-1];parent.add(j);joints.push(j);
+  const g=new THREE.CapsuleGeometry(r*(1-i*.06),L,6,16);g.rotateX(Math.PI/2);g.translate(0,0,L/2);
+  const m=new THREE.Mesh(g,skin);j.add(m);skinMeshes.push(m);parent=j;
+ });
+ const ri=isThumb?1:0,seg=joints[ri],L=lens[ri],rr=r*(1-ri*.06),z=L*.45;
+ const band=new THREE.Mesh(new THREE.TorusGeometry(rr+.16,.2,12,40),black);band.position.z=z;seg.add(band);
+ const pod=new THREE.Mesh(new RoundedBoxGeometry(1.15,.5,1.35,3,.18),black);pod.position.set(0,rr+.38,z);seg.add(pod);
+ const dot=new THREE.Mesh(new THREE.SphereGeometry(.09,10,10),led);dot.position.set(0,rr+.65,z+.35);seg.add(dot);
+ const anchor=new THREE.Object3D();anchor.position.set(0,rr+.45,z-.7);seg.add(anchor);
+ return {joints,anchor,pod,isThumb};
+}
+const fingers=[
+ finger(new THREE.Vector3(3,0,4.2),[4,2.4,1.9],.85,.06),
+ finger(new THREE.Vector3(1,0,4.4),[4.4,2.8,2],.88,0),
+ finger(new THREE.Vector3(-1,0,4.3),[4.1,2.6,1.9],.82,-.04),
+ finger(new THREE.Vector3(-2.95,0,3.9),[3.2,1.9,1.7],.72,-.1),
+ finger(new THREE.Vector3(3.6,-.3,-1.6),[3.2,2.6,2.1],.95,.75,true)
+];
+fingers[4].joints[0].rotation.z=-.5;
+
+// hub
+const hub=new THREE.Group();hub.position.set(0,1.75,-1.6);hand.add(hub);
+hub.add(new THREE.Mesh(new RoundedBoxGeometry(4.4,1.1,3.6,4,.35),graph));
+const cap=new THREE.Mesh(new RoundedBoxGeometry(3.6,.12,2.8,2,.05),black);cap.position.y=.56;hub.add(cap);
+const hl=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.05,16),led);hl.position.set(1.4,.63,1);hub.add(hl);
+const usb=new THREE.Mesh(new RoundedBoxGeometry(.9,.32,.2,2,.1),black);usb.position.set(0,0,-1.81);hub.add(usb);
+
+// palm strap
+const o=new THREE.Shape(),hole=new THREE.Path();
+function rr2(p,w,h,r){p.moveTo(-w/2+r,-h/2);p.lineTo(w/2-r,-h/2);p.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);p.lineTo(w/2,h/2-r);p.quadraticCurveTo(w/2,h/2,w/2-r,h/2);p.lineTo(-w/2+r,h/2);p.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);p.lineTo(-w/2,-h/2+r);p.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2)}
+rr2(o,9.1,3.1,1.1);rr2(hole,8.5,2.5,.9);o.holes.push(hole);
+const strap=new THREE.Mesh(new THREE.ExtrudeGeometry(o,{depth:2.4,bevelEnabled:false,curveSegments:12}),fab);
+strap.position.set(0,0,-2.8);hand.add(strap);
+
+// cables
+const hubPts=[1.5,.75,-.75,-1.5,1.9].map((x,i)=>new THREE.Vector3(x,1.95,i===4?-2.2:.15));
+const cables=fingers.map(()=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),kap);hand.add(m);return m});
+const tmp=new THREE.Vector3();
+function updateCables(){
+ hand.updateMatrixWorld(true);
+ fingers.forEach((f,i)=>{
+  f.anchor.getWorldPosition(tmp);hand.worldToLocal(tmp);
+  const a=tmp.clone(),b=hubPts[i];
+  const m1=a.clone().lerp(b,.33);m1.y=Math.max(m1.y,1.45)+.15;
+  const m2=a.clone().lerp(b,.7);m2.y=Math.max(m2.y,1.55)+.1;
+  const c=new THREE.CatmullRomCurve3([a,m1,m2,b]);
+  cables[i].geometry.dispose();
+  cables[i].geometry=new THREE.TubeGeometry(c,40,.11,6,false);
+ });
+}
+
+labels.push(label('Hub: ESP32 + IMU + battery',hub,new THREE.Vector3(0,1.6,-1.6)));
+labels.push(label('Finger ring IMU ×5',fingers[1].pod,new THREE.Vector3(0,1.2,.4)));
+labels.push(label('Flex cable',hand,new THREE.Vector3(-2.3,2.6,2.8)));
+labels.push(label('Palm strap',strap,new THREE.Vector3(-4.9,-.9,1.2)));
+
+function setCurl(t){
+ fingers.forEach(f=>{
+  if(f.isThumb){f.joints[1].rotation.x=t*.6;f.joints[2].rotation.x=t*.8;f.joints[0].rotation.y=-t*.35}
+  else{f.joints[0].rotation.x=t*1.25;f.joints[1].rotation.x=t*1.5;f.joints[2].rotation.x=t*.95}
+ });
+ updateCables();
+}
+const curl=document.getElementById('curl');
+curl.addEventListener('input',()=>{anim=null;setCurl(curl.value/100)});
+setCurl(curl.value/100);
+document.getElementById('ghost').addEventListener('change',e=>skinMeshes.forEach(m=>m.visible=e.target.checked));
+document.getElementById('tags').addEventListener('change',e=>labels.forEach(l=>l.visible=e.target.checked));
+document.getElementById('spin').addEventListener('change',e=>{ctl.autoRotate=e.target.checked});
+ctl.autoRotateSpeed=1.2;
+let anim=null;
+document.getElementById('grip').addEventListener('click',()=>{anim=performance.now()});
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);labelR.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const far=w<600?1.45:1;cam.position.setLength(30*far)}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+
+renderer.setAnimationLoop(now=>{
+ if(anim!==null){const k=(now-anim)/2600;if(k>=1){anim=null;setCurl(curl.value/100)}else{setCurl(.15+.75*Math.sin(Math.PI*k))}}
+ ctl.update();renderer.render(scene,cam);labelR.render(scene,cam);
+});
+</script>
+</body>
+</html>
